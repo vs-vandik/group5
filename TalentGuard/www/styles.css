@@ -1,0 +1,229 @@
+/* TalentGuard styling on top of the Bootstrap theme defined in pages/common.py. */
+:root {
+  --tg-navy: #1f3a5f;
+  --tg-teal: #2a9d8f;
+  --tg-muted: #5f6b7a;
+  --tg-border: #e3e8ef;
+  --tg-page: #f5f7fa;
+}
+
+body {
+  background: var(--tg-page);
+}
+
+/* Navbar brand */
+.tg-brand {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.tg-brand svg {
+  fill: var(--tg-teal) !important;
+  height: 1.1em !important;
+  width: 1.1em !important;
+  vertical-align: -0.15em !important;
+}
+
+/* Page headers and text */
+.tg-page-header {
+  margin: 0.25rem 0 1rem;
+}
+.tg-title {
+  color: var(--tg-navy);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.tg-subtitle {
+  color: var(--tg-muted);
+  margin-bottom: 0;
+  max-width: 75ch;
+}
+.tg-section {
+  color: var(--tg-navy);
+  font-weight: 600;
+  margin: 1.5rem 0 0.75rem;
+}
+.tg-caption {
+  color: var(--tg-muted);
+  font-size: 0.875rem;
+  margin: 0.25rem 0 0.5rem;
+}
+.tg-help svg {
+  fill: var(--tg-muted) !important;
+  cursor: help;
+}
+
+/* Home hero */
+.tg-hero {
+  background: linear-gradient(135deg, var(--tg-navy) 0%, #23507c 65%, var(--tg-teal) 140%);
+  border-radius: 1rem;
+  color: #fff;
+  margin-bottom: 1.5rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+.tg-hero h1 {
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  font-weight: 700;
+  max-width: 24ch;
+}
+.tg-hero .lead {
+  max-width: 62ch;
+  opacity: 0.9;
+}
+.tg-hero .btn-light {
+  color: var(--tg-navy);
+  font-weight: 600;
+}
+
+/* Altair charts: let width="container" charts span their card. vega-embed is
+   inline-block by default, which would collapse them to zero width. */
+.shiny-ipywidget-output,
+.shiny-ipywidget-output .lm-Widget,
+.shiny-ipywidget-output .vega-embed {
+  display: block;
+  width: 100%;
+}
+
+/* Cards */
+.card {
+  border-color: var(--tg-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.card-header {
+  background: transparent;
+  border-bottom-color: var(--tg-border);
+  color: var(--tg-navy);
+  font-weight: 600;
+}
+
+/* Feature cards on the home page */
+.tg-feature .card-body {
+  gap: 0.4rem;
+  justify-content: flex-start;
+}
+.tg-feature h5 {
+  color: var(--tg-navy);
+  margin: 0;
+}
+.tg-feature .tg-caption {
+  flex-grow: 1;
+}
+.tg-feature-icon {
+  align-items: center;
+  background: rgba(42, 157, 143, 0.12);
+  border-radius: 0.6rem;
+  display: flex;
+  height: 2.5rem;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  width: 2.5rem;
+}
+.tg-feature-icon svg {
+  fill: var(--tg-teal) !important;
+  height: 1.2rem !important;
+  width: 1.2rem !important;
+}
+.tg-feature .action-button svg {
+  height: 0.8em !important;
+  width: 0.8em !important;
+  fill: currentColor !important;
+}
+
+/* KPI tiles */
+.tg-kpi-row {
+  margin-bottom: 1rem;
+}
+.tg-kpi .value-box-title {
+  color: var(--tg-muted);
+  font-size: 0.85rem;
+}
+.tg-kpi .value-box-value {
+  color: var(--tg-navy);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.tg-kpi .value-box-showcase {
+  flex: 0 0 auto;
+  max-width: none;
+}
+.tg-kpi-icon {
+  align-items: center;
+  background: rgba(42, 157, 143, 0.12);
+  border-radius: 0.75rem;
+  display: inline-flex;
+  height: 3rem;
+  justify-content: center;
+  width: 3rem;
+}
+.tg-kpi-icon svg {
+  fill: var(--tg-teal) !important;
+  height: 1.4rem !important;
+  max-height: none !important;
+  max-width: none !important;
+  min-width: 0 !important; /* value boxes force a 50px min-width on icons */
+  opacity: 1 !important;
+  width: 1.4rem !important;
+}
+.tg-kpi-note {
+  color: var(--tg-muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+/* Attrition Predictor result */
+.tg-kpi-label {
+  color: var(--tg-muted);
+  font-size: 0.9rem;
+}
+.tg-big-number {
+  color: var(--tg-navy);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.tg-badge {
+  font-size: 0.85rem;
+  padding: 0.45em 0.85em;
+}
+.tg-badge svg {
+  fill: currentColor !important;
+  height: 0.95em !important;
+  width: 0.95em !important;
+  vertical-align: -0.12em !important;
+}
+.tg-delta {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.tg-levers li {
+  margin-bottom: 0.4rem;
+}
+
+/* Callouts */
+.tg-callout {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.6rem;
+}
+.tg-callout-icon svg {
+  fill: currentColor !important;
+  margin-top: 0.15rem;
+}
+
+/* Tables */
+.tg-table {
+  font-size: 0.875rem;
+  margin-bottom: 0;
+}
+.tg-table th {
+  color: var(--tg-muted);
+  font-weight: 600;
+}
+
+/* Footer */
+.tg-footer {
+  color: var(--tg-muted);
+  font-size: 0.8rem;
+  padding: 2rem 1rem 1rem;
+  text-align: center;
+}
