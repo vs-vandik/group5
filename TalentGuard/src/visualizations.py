@@ -111,7 +111,7 @@ def attrition_rate_bars(df: pd.DataFrame, column: str, company_rate: float | Non
         reference = pd.DataFrame({"AttritionRate": [company_rate], "Label": ["Company average"]})
         layers.append(
             alt.Chart(reference)
-            .mark_rule(color=c["ink"], strokeWidth=1.5, opacity=0.7)
+            .mark_rule(color=c["ink"], strokeWidth=1.5)
             .encode(
                 x=x,
                 tooltip=[
@@ -419,7 +419,11 @@ def confusion_matrix_chart(tn: int, fp: int, fn: int, tp: int) -> alt.LayerChart
         y=alt.Y("Actual:N", sort=["Stayed", "Left"], title="What actually happened", axis=_band_axis()),
     )
     rect = base.mark_rect(stroke=c["surface"], strokeWidth=2, cornerRadius=4).encode(
-        color=alt.Color("Employees:Q", scale=alt.Scale(domain=[0, peak], range=c["ramp"]), legend=None),
+        color=alt.Color(
+            "Employees:Q",
+            scale=alt.Scale(domain=[0, peak], range=c["ramp"]),
+            legend=None,
+        ),
         tooltip=[alt.Tooltip("Outcome:N"), alt.Tooltip("Employees:Q")],
     )
     text_color = alt.condition(

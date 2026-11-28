@@ -72,7 +72,8 @@ def insights_ui():
         chart_output("heatmap"),
         caption(
             "Each cell shows the attrition rate for that combination; the stronger the colour, the higher "
-            "the attrition. Faded cells have fewer than 10 employees, so their rate is unreliable. The "
+            "the attrition. Wine borders mark cells with fewer than 10 employees, so interpret those rates "
+            "with caution. The "
             "dimension with more values is shown as rows."
         ),
     )

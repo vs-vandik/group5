@@ -74,15 +74,6 @@ body {
   font-weight: 600;
 }
 
-/* Altair charts: let width="container" charts span their card. vega-embed is
-   inline-block by default, which would collapse them to zero width. */
-.shiny-ipywidget-output,
-.shiny-ipywidget-output .lm-Widget,
-.shiny-ipywidget-output .vega-embed {
-  display: block;
-  width: 100%;
-}
-
 /* Cards */
 .card {
   border-color: var(--tg-border);
@@ -103,10 +94,7 @@ body {
 }
 .tg-feature h5 {
   color: var(--tg-navy);
-  margin: 0;
-}
-.tg-feature .tg-caption {
-  flex-grow: 1;
+  margin-bottom: 0.25rem;
 }
 .tg-feature-icon {
   align-items: center;
