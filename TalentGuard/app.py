@@ -14,8 +14,8 @@ from faicons import icon_svg
 from shiny import App, reactive, render, ui
 
 from pages import home, insights, overview, performance, predictor
-from pages.common import APP_DIR, FONT_LINK, NAVY, THEME, caption
-from src.predict import load_model
+from pages.common import APP_DIR, FONT_LINK, NAVY, THEME, callout, caption, page_header
+from src.predict import AttritionModelUnavailable, load_model
 from src.preprocessing import (
     FILTER_COLUMNS,
     apply_filters,
@@ -29,9 +29,9 @@ from src.preprocessing import (
 DATA = load_data()
 COMPANY_RATE = attrition_rate(DATA)
 
-# Pages that use the sidebar filters; on every other page the sidebar is collapsed.
-FILTER_PAGES = ("overview", "insights")
-_ON_FILTER_PAGE = " || ".join(f"input.nav === '{page}'" for page in FILTER_PAGES)
+# Both Workforce Overview tabs share the sidebar; it collapses on other pages.
+FILTER_PAGE = "overview"
+_ON_FILTER_PAGE = f"input.nav === '{FILTER_PAGE}'"
 
 
 def filter_sidebar():
@@ -57,7 +57,7 @@ def filter_sidebar():
         ),
         ui.panel_conditional(
             f"!({_ON_FILTER_PAGE})",
-            caption("Filters apply to the HR Overview and Workforce Insights pages."),
+            caption("Filters apply to both tabs in Workforce Overview."),
         ),
         id="filters",
         title="Filters",
@@ -66,45 +66,63 @@ def filter_sidebar():
     )
 
 
-app_ui = ui.page_navbar(
-    ui.nav_panel("Home", home.home_ui("home"), value="home", icon=icon_svg("house")),
-    ui.nav_panel("HR Overview", overview.overview_ui("overview"), value="overview", icon=icon_svg("chart-column")),
-    ui.nav_panel(
-        "Attrition Predictor", predictor.predictor_ui("predictor"), value="predictor", icon=icon_svg("user-check")
-    ),
-    ui.nav_panel(
-        "Workforce Insights",
-        insights.insights_ui("insights"),
-        value="insights",
-        icon=icon_svg("magnifying-glass-chart"),
-    ),
-    ui.nav_panel(
-        "Model Performance",
-        performance.performance_ui("performance"),
-        value="performance",
-        icon=icon_svg("gauge-high"),
-    ),
-    title=ui.span(icon_svg("shield-halved"), " TalentGuard", class_="tg-brand"),
-    id="nav",
-    sidebar=filter_sidebar(),
-    fillable=False,
-    theme=THEME,
-    window_title="TalentGuard",
-    navbar_options=ui.navbar_options(bg=NAVY, theme="dark"),
-    header=ui.TagList(
-        ui.head_content(
-            ui.tags.link(rel="icon", type="image/svg+xml", href="favicon.svg"),
-            ui.tags.link(rel="preconnect", href="https://fonts.googleapis.com"),
-            ui.tags.link(rel="stylesheet", href=FONT_LINK),
+def _app_ui(default_threshold: float):
+    return ui.page_navbar(
+        ui.nav_panel("Home", home.home_ui("home"), value="home", icon=icon_svg("house")),
+        ui.nav_panel(
+            "Workforce Overview",
+            page_header(
+                "Workforce Overview",
+                "Explore the workforce and observed attrition. Use the filters on the left to focus on a group.",
+            ),
+            ui.navset_pill(
+                ui.nav_panel(
+                    "Overview",
+                    ui.div(overview.overview_ui("overview"), class_="mt-3"),
+                    value="dashboard",
+                    icon=icon_svg("chart-column"),
+                ),
+                ui.nav_panel(
+                    "Workforce Insights",
+                    ui.div(insights.insights_ui("insights"), class_="mt-3"),
+                    value="insights",
+                    icon=icon_svg("magnifying-glass-chart"),
+                ),
+                id="workforce_tab",
+            ),
+            value="overview",
+            icon=icon_svg("chart-column"),
         ),
-        ui.include_css(APP_DIR / "www" / "styles.css"),
-    ),
-    footer=ui.div(
-        "TalentGuard · Group 5 · Business Analytics & Data Science Applications, University of St.Gallen · "
-        "Data: IBM HR Analytics (fictional)",
-        class_="tg-footer",
-    ),
-)
+        ui.nav_panel(
+            "Investigate", predictor.predictor_ui("predictor"), value="predictor", icon=icon_svg("user-check")
+        ),
+        ui.nav_panel(
+            "Model Performance",
+            performance.performance_ui("performance", default_threshold=default_threshold),
+            value="performance",
+            icon=icon_svg("gauge-high"),
+        ),
+        title=ui.span(icon_svg("shield-halved"), " TalentGuard", class_="tg-brand"),
+        id="nav",
+        sidebar=filter_sidebar(),
+        fillable=False,
+        theme=THEME,
+        window_title="TalentGuard",
+        navbar_options=ui.navbar_options(bg=NAVY, theme="dark"),
+        header=ui.TagList(
+            ui.head_content(
+                ui.tags.link(rel="icon", type="image/svg+xml", href="favicon.svg"),
+                ui.tags.link(rel="preconnect", href="https://fonts.googleapis.com"),
+                ui.tags.link(rel="stylesheet", href=FONT_LINK),
+            ),
+            ui.include_css(APP_DIR / "www" / "styles.css"),
+        ),
+        footer=ui.div(
+            "TalentGuard · Group 5 · Business Analytics & Data Science Applications, University of St.Gallen · "
+            "Data: IBM HR Analytics (fictional)",
+            class_="tg-footer",
+        ),
+    )
 
 
 def server(input, output, session):
@@ -130,7 +148,7 @@ def server(input, output, session):
     @reactive.effect
     @reactive.event(input.nav)
     def _toggle_sidebar():
-        ui.update_sidebar("filters", show=input.nav() in FILTER_PAGES)
+        ui.update_sidebar("filters", show=input.nav() == FILTER_PAGE)
 
     def go_to(page: str) -> None:
         # Pass the top-level session so the id is not prefixed with a module namespace.
@@ -144,4 +162,14 @@ def server(input, output, session):
 
 
 # www/ is served at the site root (favicon.svg).
-app = App(app_ui, server, static_assets=APP_DIR / "www")
+try:
+    app_ui = _app_ui(load_model()["threshold"])
+except AttritionModelUnavailable as exc:
+    app = App(ui.page_fluid(
+        ui.h2("TalentGuard could not start"),
+        callout(str(exc), kind="danger", icon="circle-exclamation"),
+        title="TalentGuard",
+        theme=THEME,
+    ), server=None)
+else:
+    app = App(app_ui, server, static_assets=APP_DIR / "www")

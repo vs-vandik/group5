@@ -11,7 +11,7 @@ from shinywidgets import render_altair
 from sklearn.metrics import confusion_matrix, precision_recall_curve, roc_curve
 
 from pages.common import callout, caption, chart_card, html_table, kpi, kpi_row, page_header
-from src.predict import load_model, retrain_model
+from src.predict import IS_BROWSER, retrain_model
 from src.train_model import CV_FOLDS, classification_metrics
 from src.visualizations import (
     confusion_matrix_chart,
@@ -21,12 +21,8 @@ from src.visualizations import (
     roc_curve_chart,
 )
 
-# Starting position of the threshold slider; updated after a retrain.
-_DEFAULT_THRESHOLD = int(round(load_model()["threshold"] * 100))
-
-
 @module.ui
-def performance_ui():
+def performance_ui(default_threshold: float):
     return ui.div(
         page_header("Model Performance", "How accurate the model is, what it relies on, and how to tune the alert threshold."),
         ui.output_ui("model_summary"),
@@ -43,7 +39,7 @@ def performance_ui():
                 ),
                 min=5,
                 max=80,
-                value=_DEFAULT_THRESHOLD,
+                value=int(round(default_threshold * 100)),
                 step=1,
                 post="%",
                 width="100%",
@@ -90,7 +86,7 @@ def performance_ui():
             ),
             open=False,
             class_="mt-3",
-        ),
+        ) if not IS_BROWSER else None,
     )
 
 

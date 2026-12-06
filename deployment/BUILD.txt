@@ -1,0 +1,47 @@
+TalentGuard browser build
+=========================
+
+The repository-local exporter is TalentGuard Shinylive exporter 1.0.0.
+It uses the Python standard library and the existing Shinylive asset
+snapshot in docs/, with no upstream exporter installation or network
+download. It checks the SHA-256 fingerprint of all 97 scaffold files
+(normalizing text line endings) and checks both packaged model files.
+The old docs/app.json is replaced only in the newly exported directory.
+The output can be byte-for-byte reproduced from the same source and assets.
+
+Browser runtime
+---------------
+Pyodide 0.27.7, Python 3.12.7, wasm32 (Pyodide ABI 2024_0).
+Shiny 1.9.0, Shinywidgets 0.8.2, Altair 5.5.0, anywidget 0.9.15.
+NumPy 2.0.2, pandas 2.2.3, SciPy 1.14.1, scikit-learn 1.6.1, joblib 1.4.0.
+browser-requirements.txt pins the app's direct browser dependencies.
+docs/shinylive/pyodide/pyodide-lock.json records transitive versions and
+wheel checksums. Keep this scaffold and lock together. The native
+TalentGuard/requirements.txt is separate. Charts still load Vega modules
+from the network. anywidget 0.9.15 avoids the widget startup timeout seen
+with 0.11.0 on a cold page.
+
+Build and preview under /group5/ (PowerShell from the repository root)
+---------------------------------------------------------------------
+  $staging = Join-Path $env:TEMP ("TalentGuard-release-" + [guid]::NewGuid())
+  python deployment/export_shinylive.py --version
+  python deployment/export_shinylive.py (Join-Path $staging 'group5')
+  python -m http.server 8782 --bind 127.0.0.1 --directory $staging
+
+Open http://127.0.0.1:8782/group5/ in a fresh browser profile. Localhost
+supports Shinylive's service worker on HTTP. Stop the preview with Ctrl+C.
+After approval, publish the contents of the generated group5 directory
+at the site root served by GitHub Pages for this repository. Preserve
+.nojekyll, the service worker, and the runtime asset directory. Confirm
+the site starts in a fresh browser profile and repeat the smoke checks.
+
+Attrition model compatibility
+-----------------------------
+The original attrition bundle was saved with scikit-learn 1.7.2. The
+tested browser wheel is 1.6.1. This pair passed inference checks, but
+scikit-learn does not support loading persisted models across versions.
+Treat model and wheel checksums and prediction parity as release gates.
+The browser uses the saved model read-only. If loading fails, TalentGuard
+shows an error and requires a repaired deployment. The separate native
+model-loading behavior stays available for local use. Clustering uses the
+portable parameters JSON. The original clustering joblib is external.

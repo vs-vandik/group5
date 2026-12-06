@@ -36,9 +36,8 @@ python -m shiny run --reload --launch-browser TalentGuard/app.py
 | Page | What it does |
 |---|---|
 | **Home** | Summarizes the sample data and links to the other pages. |
-| **HR Overview** | Shows workforce KPIs and attrition breakdowns, with shared filters for department, job role, age group, gender, and marital status. |
-| **Attrition Predictor** | Estimates a profile’s risk, shows single-feature comparisons against a typical profile, and suggests retention conversation topics. |
-| **Workforce Insights** | Compares leavers and stayers, explores group combinations, and demonstrates a downloadable ranked risk list from the sample data. |
+| **Workforce Overview** | Includes two tabs with shared filters. **Overview** shows KPIs, attrition breakdowns and profile bubbles. **Workforce Insights** compares leavers and stayers, explores combinations of workforce groups, and provides a downloadable sample risk list. |
+| **Investigate** | Estimates attrition risk, explains model drivers and shows the assigned employee profile and possible retention measures. |
 | **Model Performance** | Shows held-out metrics and charts, compares candidate models, lets you explore thresholds, and can retrain the model. |
 
 ## Project structure
@@ -62,6 +61,10 @@ The app uses the fictional IBM HR Analytics Employee Attrition sample: 1,470 rec
 
 The training script compares logistic regression, random forest, and gradient boosting using 5-fold cross-validation on a training split. It selects an alert threshold using out-of-fold predictions, evaluates the selected model on a held-out test split, and saves the bundle to `TalentGuard/models/attrition_model.joblib`.
 
+Employee profiles use a separate, fitted four-cluster model. The app reads its original preprocessing parameters, weights and centroids from `TalentGuard/models/talentguard_clustering.json` and assigns the nearest centroid. Profile membership is distinct from the attrition probability. A synthetic point exactly between two centroids can receive a different ID in the portable calculation because of floating-point rounding. When the computed distances tie, the portable calculation selects the lowest cluster ID.
+
+To run the clustering regression tests, use `python -m unittest discover -s tests` from the `TalentGuard` directory in the app environment.
+
 To retrain, run the command from the `TalentGuard` directory so Python can resolve the `src` package.
 
 ```bash
@@ -76,11 +79,11 @@ Set-Location TalentGuard
 ..\.venv\Scripts\python.exe -m src.train_model
 ```
 
-If the saved model is missing or cannot be loaded, the app attempts to train and save a replacement when it starts.
+The native Python app attempts to train and save a replacement if the saved model is missing or cannot be loaded. The browser app shows a startup error instead and keeps the original model read-only.
 
 ## Deployment
 
-This repository does not include a deployment configuration. The app must be run with Shiny for Python on a host that supports Python web applications and the dependencies in `requirements.txt`. The previous Streamlit Community Cloud instructions did not apply to this app.
+The [Shinylive build guide](../deployment/BUILD.txt) gives the GitHub Pages export and preview commands. The browser build uses its own pinned dependencies and the checked-in Pyodide runtime. Native Shiny uses the dependencies in `requirements.txt`.
 
 ## Limitations and responsible use
 

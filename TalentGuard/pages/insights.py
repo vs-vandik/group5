@@ -15,7 +15,6 @@ from pages.common import (
     kpi,
     kpi_row,
     no_data_note,
-    page_header,
 )
 from src.predict import explain_prediction, score_employees
 from src.preprocessing import (
@@ -95,16 +94,13 @@ def insights_ui():
         ),
         ui.output_data_frame("watch_table"),
         caption(
-            "Employee numbers match the Attrition Predictor, where you can open any of them. These employees "
+            "Employee numbers match Investigate, where you can open any of them. These employees "
             "are part of the data the model learned from, so use the list to prioritise conversations, not as "
             "a forecast."
         ),
     )
     return ui.div(
-        page_header(
-            "Workforce Insights",
-            "Dig into what separates leavers from stayers. The filters on the left apply to every tab.",
-        ),
+        caption("Compare leavers and stayers, explore workforce groups and review the sample risk list."),
         ui.output_ui("empty_note"),
         ui.navset_card_underline(drivers_tab, compare_tab, hotspot_tab, watch_tab),
     )

@@ -8,6 +8,7 @@ Risk levels
 """
 from __future__ import annotations
 
+import sys
 import warnings
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,13 @@ import pandas as pd
 
 from src.preprocessing import display_name, display_value, load_data, validate_columns
 from src.train_model import MODEL_PATH, save_model, train
+
+IS_BROWSER = sys.platform == "emscripten"
+
+
+class AttritionModelUnavailable(RuntimeError):
+    """The browser could not load the original attrition artifact."""
+
 
 # Factors HR can influence, with a conversation starter for each.
 RETENTION_ACTIONS = {
@@ -49,10 +57,19 @@ def load_model(path: str | Path = MODEL_PATH, train_if_missing: bool = True) -> 
     """Return the model bundle saved by train_model.py.
 
     If the file is missing or cannot be loaded (e.g. it was created with an
-    incompatible scikit-learn version) the model is retrained from
-    data/employee_attrition.csv and saved again.
+    incompatible scikit-learn version), native Python can retrain from
+    data/employee_attrition.csv. Browser sessions require the original artifact.
     """
     path = Path(path)
+    if IS_BROWSER:
+        try:
+            return _load_bundle(str(path), path.stat().st_mtime)
+        except Exception as exc:
+            raise AttritionModelUnavailable(
+                "The browser could not load the original attrition model. "
+                "Please contact the TalentGuard team so they can check the deployed model file and browser dependencies."
+            ) from exc
+
     if path.exists():
         try:
             return _load_bundle(str(path), path.stat().st_mtime)
@@ -68,6 +85,8 @@ def load_model(path: str | Path = MODEL_PATH, train_if_missing: bool = True) -> 
 
 def retrain_model(path: str | Path = MODEL_PATH) -> dict:
     """Retrain from the current data file, overwrite the saved model, return it."""
+    if IS_BROWSER:
+        raise RuntimeError("Retraining is unavailable in the browser version of TalentGuard.")
     path = Path(path)
     save_model(train(load_data()), path)
     return _load_bundle(str(path), path.stat().st_mtime)

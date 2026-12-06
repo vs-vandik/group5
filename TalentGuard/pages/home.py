@@ -15,21 +15,15 @@ DATA = load_data()
 FEATURES_OVERVIEW = [
     (
         "overview",
-        "HR Overview",
+        "Workforce Overview",
         "chart-column",
-        "Headline KPIs and attrition by department, role, age group and overtime.",
+        "Explore employee profiles, workforce KPIs and attrition patterns in the Overview and Workforce Insights tabs.",
     ),
     (
         "predictor",
-        "Attrition Predictor",
+        "Investigate",
         "user-check",
-        "Estimate one employee's risk of leaving and see which factors drive it.",
-    ),
-    (
-        "insights",
-        "Workforce Insights",
-        "magnifying-glass-chart",
-        "Explore drivers, compare leavers with stayers and list employees to watch.",
+        "Assess an employee's attrition risk, explore their profile and review possible retention measures.",
     ),
     (
         "performance",
