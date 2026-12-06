@@ -11,6 +11,11 @@ body {
   background: var(--tg-page);
 }
 
+/* Let container-width Vega charts measure the card instead of the action menu. */
+.shiny-ipywidget-output .vega-embed {
+  width: 100%;
+}
+
 /* Navbar brand */
 .tg-brand {
   font-weight: 700;
@@ -158,7 +163,84 @@ body {
   margin: 0;
 }
 
-/* Attrition Predictor result */
+/* Workforce Overview's two section tabs */
+#workforce_tab {
+  gap: 0.5rem;
+}
+#workforce_tab > .nav-item > .nav-link {
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: #e9eff6;
+  color: var(--tg-navy);
+  font-weight: 600;
+}
+#workforce_tab > .nav-item > .nav-link:hover {
+  background: #dce6f1;
+}
+#workforce_tab > .nav-item > .nav-link.active {
+  background: var(--tg-navy);
+  color: #fff;
+}
+#workforce_tab > .nav-item > .nav-link.active:hover {
+  background: #192f4d;
+}
+#workforce_tab > .nav-item > .nav-link:focus-visible {
+  outline: 2px solid var(--tg-navy);
+  outline-offset: 2px;
+}
+
+/* Workforce profile bubbles */
+.tg-profiles {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.tg-profile-button {
+  color: var(--tg-navy);
+  border: 1px solid var(--tg-border);
+  background: #fff;
+  white-space: normal;
+  min-height: 12.5rem;
+}
+.tg-profile-button:hover,
+.tg-profile-button:focus-visible {
+  color: var(--tg-navy);
+  border-color: var(--tg-teal);
+  background: #f5fbfa;
+}
+.tg-profile-button:focus-visible {
+  outline: 2px solid var(--tg-navy);
+  outline-offset: 2px;
+}
+.tg-profile-plot {
+  display: grid;
+  place-items: center;
+  width: min(100%, 7rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+.tg-profile-bubble {
+  width: var(--tg-bubble-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tg-teal);
+}
+.tg-profile-name,
+.tg-profile-share {
+  display: block;
+}
+.tg-profile-name {
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 0.375rem;
+}
+.tg-profile-share {
+  color: var(--tg-muted);
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+}
+
+/* Investigate result */
 .tg-kpi-label {
   color: var(--tg-muted);
   font-size: 0.9rem;
