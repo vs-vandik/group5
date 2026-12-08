@@ -1,4 +1,4 @@
-"""Model Performance - how well the model works and what it relies on."""
+"""Model Performance - how the clustering and attrition models work."""
 from __future__ import annotations
 
 import asyncio
@@ -6,25 +6,98 @@ from datetime import datetime
 
 import pandas as pd
 from faicons import icon_svg
-from shiny import module, reactive, render, ui
+from shiny import module, reactive, render, req, ui
 from shinywidgets import render_altair
-from sklearn.metrics import confusion_matrix, precision_recall_curve, roc_curve
+from sklearn.metrics import confusion_matrix
 
 from pages.common import callout, caption, chart_card, html_table, kpi, kpi_row, page_header
+from src.cluster_selection import CANDIDATES, CHOSEN_K, STABILITY_RUNS, silhouette_values
 from src.predict import IS_BROWSER, retrain_model
+from src.retention_research import PROFILES, TRAINING_SAMPLE_SIZE
 from src.train_model import CV_FOLDS, classification_metrics
 from src.visualizations import (
     confusion_matrix_chart,
     finalize,
     importance_bars,
-    pr_curve_chart,
-    roc_curve_chart,
+    silhouette_chart,
+    stability_chart,
 )
+
+
+def clustering_section():
+    chosen = CANDIDATES[CHOSEN_K]
+    return ui.div(
+        ui.h4("Employee profiles: the clustering model", class_="tg-section"),
+        caption(
+            f"K-Means groups the {TRAINING_SAMPLE_SIZE:,} training employees into {CHOSEN_K} profiles using 11 "
+            "workplace characteristics, weighted by their link to voluntary turnover in published research. The "
+            "attrition label is not used to form the profiles; attrition rates are compared afterwards."
+        ),
+        ui.output_ui("cluster_kpis"),
+        ui.layout_columns(
+            chart_card(
+                f"Silhouette diagram: {CHOSEN_K} profiles",
+                "silhouette_plot",
+                "Each horizontal line is one training employee, sorted within their profile. The silhouette "
+                "compares the distance to the employee's own profile with the distance to the nearest other "
+                "profile: values near 1 mean a clear fit, values near 0 mean the employee sits between two "
+                "profiles, and values below 0 mean the employee is closer to another profile.",
+            ),
+            chart_card(
+                "Stability: does the grouping come back?",
+                "stability_plot",
+                f"Each dot is one of {STABILITY_RUNS} refits on a random 80% of the training employees, compared "
+                "with the full solution by the Adjusted Rand Index (1 = identical grouping, 0 = no better than "
+                "chance). The black bar is the mean.",
+            ),
+            col_widths={"sm": 12, "lg": 6},
+        ),
+        ui.card(
+            ui.card_header("Why four profiles, although three are more stable"),
+            ui.output_ui("candidate_table"),
+            ui.p(
+                "Although the three-cluster solution achieved higher silhouette and stability scores, we selected the "
+                "four-cluster solution because it provides more interpretable employee segments for HR "
+                "decision-making."
+            ),
+            ui.p(
+                "The additional cluster distinguishes employees with low and high job satisfaction (1.4 vs 3.5 out "
+                "of 4), whereas the three-cluster solution mainly differentiates employees by seniority and training "
+                "participation. The four-cluster model therefore offers more specific starting points for "
+                "investigating employee retention, career development and working conditions."
+            ),
+            callout(
+                ui.p(
+                    ui.strong("Limitations. "),
+                    "The profiles overlap to some extent and are less stable under resampling: in "
+                    f"{sum(a < 0.5 for a in chosen.ari)} of {STABILITY_RUNS} refits the four-cluster solution "
+                    "reshuffles. We therefore treat the profiles as exploratory workforce segments rather than "
+                    "definitive employee categories.",
+                    class_="mb-2",
+                ),
+                ui.p(
+                    "The dataset is synthetic and may not fully represent the relationships between workplace "
+                    "characteristics and attrition in real organizations. Applying the methodology to real "
+                    "organizational data would be needed to confirm the profiles and their differences in attrition.",
+                    class_="mb-0",
+                ),
+                kind="warning",
+                icon="triangle-exclamation",
+            ),
+        ),
+    )
+
 
 @module.ui
 def performance_ui(default_threshold: float):
     return ui.div(
-        page_header("Model Performance", "How accurate the model is, what it relies on, and how to tune the alert threshold."),
+        page_header(
+            "Model Performance",
+            "How the two models behind TalentGuard work: the clustering model that defines the employee profiles, "
+            "and the classification model that estimates each employee's risk of leaving.",
+        ),
+        clustering_section(),
+        ui.h4("Attrition risk: the classification model", class_="tg-section"),
         ui.output_ui("model_summary"),
         ui.card(
             ui.input_slider(
@@ -48,11 +121,6 @@ def performance_ui(default_threshold: float):
         ),
         ui.output_ui("kpis"),
         ui.output_ui("summary_callout"),
-        ui.layout_columns(
-            chart_card("ROC curve", "roc_chart", "The dark dot is the selected threshold. The dashed diagonal is random guessing."),
-            chart_card("Precision-recall curve", "pr_chart", ui.output_text("pr_note", inline=True)),
-            col_widths={"sm": 12, "lg": 6},
-        ),
         ui.layout_columns(
             chart_card("Confusion matrix", "confusion_chart"),
             chart_card(
@@ -154,28 +222,68 @@ def performance_server(input, output, session, bundle: reactive.Value):
             " of its flags are false alarms.",
         )
 
-    @render_altair
-    def roc_chart():
-        b = bundle()
-        metrics, (tn, fp, _, _) = results()
-        fpr, tpr, thresholds = roc_curve(b["test_labels"], b["test_scores"])
-        current_fpr = fp / (fp + tn) if (fp + tn) else 0.0
-        return finalize(roc_curve_chart(fpr, tpr, thresholds, (current_fpr, metrics["recall"])))
+    @render.ui
+    def cluster_kpis():
+        chosen = CANDIDATES[CHOSEN_K]
+        values = silhouette_values()
+        silhouette = chosen.silhouette if values is None else float(values["Silhouette"].mean())
+        boxes = [
+            kpi("Profiles", f"{CHOSEN_K}", help="Number of employee profiles (clusters) the model distinguishes."),
+            kpi(
+                "Average silhouette",
+                f"{silhouette:.2f}",
+                help="How much closer employees are to their own profile than to the nearest other one, from -1 to 1. "
+                "Low values mean the profiles overlap.",
+            ),
+            kpi(
+                "Mean stability (ARI)",
+                f"{chosen.ari_mean:.2f}",
+                help=f"Average agreement between {STABILITY_RUNS} refits on 80% samples and the full solution. "
+                "1 = identical grouping.",
+            ),
+        ]
+        if values is not None:
+            boxes.append(
+                kpi(
+                    "Closer to another profile",
+                    f"{(values['Silhouette'] < 0).mean():.1%}",
+                    help="Share of training employees with a negative silhouette: they sit closer to a different profile.",
+                )
+            )
+        return kpi_row(*boxes)
 
     @render_altair
-    def pr_chart():
-        b = bundle()
-        metrics = results()[0]
-        precision, recall, thresholds = precision_recall_curve(b["test_labels"], b["test_scores"])
-        base_rate = float(b["test_labels"].mean())
-        return finalize(pr_curve_chart(precision, recall, thresholds, base_rate, (metrics["recall"], metrics["precision"])))
+    def silhouette_plot():
+        values = silhouette_values()
+        req(values is not None)
+        return finalize(silhouette_chart(values, {i: p.name for i, p in PROFILES.items()}))
 
-    @render.text
-    def pr_note():
-        return (
-            f"The dashed line is the precision of random flagging ({bundle()['test_labels'].mean():.0%}, "
-            "the share of leavers)."
+    @render_altair
+    def stability_plot():
+        runs = pd.DataFrame(
+            [
+                {"Clusters": k, "Run": run, "ARI": ari}
+                for k, candidate in CANDIDATES.items()
+                for run, ari in enumerate(candidate.ari, start=1)
+            ]
         )
+        return finalize(stability_chart(runs, CHOSEN_K))
+
+    @render.ui
+    def candidate_table():
+        table = pd.DataFrame(
+            [
+                {
+                    "Clusters": f"{k} (chosen)" if k == CHOSEN_K else str(k),
+                    "Silhouette": f"{c.silhouette:.3f}",
+                    "Mean ARI": f"{c.ari_mean:.2f}",
+                    "Worst refit": f"{c.ari_worst:.2f}",
+                    "What separates the groups": c.separates,
+                }
+                for k, c in CANDIDATES.items()
+            ]
+        )
+        return html_table(table)
 
     @render_altair
     def confusion_chart():

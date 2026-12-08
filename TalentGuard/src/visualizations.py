@@ -12,6 +12,8 @@ One colour vocabulary is used across the whole app:
 * green / amber / red - Low / Medium / High risk, always shown together
   with an icon and a text label so colour never carries meaning alone
 * red vs. blue - factors that raise vs. lower an individual's risk
+* red / amber / teal / navy - the four employee profiles, always labelled
+  by name in the chart
 """
 from __future__ import annotations
 
@@ -49,6 +51,9 @@ _COLORS = {
 CHART_FONT = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 STATUS_COLORS = {"Low": "#0aac23", "Medium": "#fbb315", "High": "#dc3c3d"}
+
+# Employee profiles (cluster IDs), matching the colours in the project presentation.
+PROFILE_COLORS = {0: "#dc3c3d", 1: "#e9a31b", 2: "#2a9d8f", 3: "#1f3a5f"}
 
 _STATUS_DOMAIN = ["Stayed", "Left"]
 
@@ -349,57 +354,106 @@ def risk_histogram(scores: pd.Series, threshold: float) -> alt.LayerChart:
 # --------------------------------------------------------------------------
 # Model evaluation charts
 # --------------------------------------------------------------------------
-def _curve_chart(
-    data: pd.DataFrame,
-    x_field: str,
-    y_field: str,
-    x_title: str,
-    y_title: str,
-    reference: pd.DataFrame,
-    current: tuple[float, float],
-) -> alt.LayerChart:
+def silhouette_chart(values: pd.DataFrame, names: dict[int, str]) -> alt.LayerChart:
+    """Silhouette diagram: one horizontal line per employee, sorted within each profile.
+
+    ``values`` has one row per employee with columns Cluster and Silhouette.
+    Profiles are labelled in the chart, so colour never carries meaning alone.
+    """
     c = palette()
-    x = alt.X(f"{x_field}:Q", title=x_title, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%"))
-    y = alt.Y(f"{y_field}:Q", title=y_title, scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%"))
-    hover = alt.selection_point(nearest=True, on="pointerover", clear="pointerout", fields=[x_field, y_field], empty=False)
-    tooltip = [
-        alt.Tooltip("Threshold:Q", format=".2f"),
-        alt.Tooltip(f"{x_field}:Q", title=x_title, format=".1%"),
-        alt.Tooltip(f"{y_field}:Q", title=y_title, format=".1%"),
+    gap = 30
+    bands, labels, start = [], [], 0
+    for cluster_id, name in names.items():
+        scores = np.sort(values.loc[values["Cluster"].eq(cluster_id), "Silhouette"].to_numpy())[::-1]
+        bands.append(pd.DataFrame({"Profile": name, "Position": start + np.arange(len(scores)), "Silhouette": scores}))
+        labels.append(
+            {
+                "Profile": name,
+                "Position": start + len(scores) / 2,
+                "Detail": f"n = {len(scores):,} · mean {scores.mean():.2f}",
+                "Employees": len(scores),
+                "Mean": scores.mean(),
+                "Negative": (scores < 0).mean(),
+            }
+        )
+        start += len(scores) + gap
+    data, label_data = pd.concat(bands, ignore_index=True), pd.DataFrame(labels)
+    average = float(values["Silhouette"].mean())
+
+    color = alt.Color(
+        "Profile:N",
+        scale=alt.Scale(domain=list(names.values()), range=[PROFILE_COLORS[i] for i in names]),
+        legend=None,
+    )
+    x = alt.X(
+        "Silhouette:Q",
+        stack=None,
+        title="Silhouette coefficient",
+        scale=alt.Scale(domain=[-0.2, 1], nice=False),
+        axis=alt.Axis(values=[-0.2, 0, 0.2, 0.4, 0.6, 0.8, 1.0], format=".1f"),
+    )
+    y = alt.Y("Position:Q", axis=None, scale=alt.Scale(domain=[-2 * gap, start - gap / 2], reverse=True, nice=False, zero=False))
+    area = alt.Chart(data).mark_area(orient="horizontal", opacity=0.85).encode(x=x, y=y, color=color)
+
+    label_tooltip = [
+        alt.Tooltip("Profile:N"),
+        alt.Tooltip("Employees:Q", format=","),
+        alt.Tooltip("Mean:Q", title="Mean silhouette", format=".3f"),
+        alt.Tooltip("Negative:Q", title="Closer to another profile", format=".1%"),
     ]
-    base = alt.Chart(data).encode(x=x, y=y)
-    line = base.mark_line(color=c["series1"], strokeWidth=2, interpolate="step-after")
-    hit = base.mark_circle(size=90, color=c["series1"], stroke=c["surface"], strokeWidth=2).encode(
-        opacity=alt.condition(hover, alt.value(1), alt.value(0)), tooltip=tooltip
-    ).add_params(hover)
-    chance = alt.Chart(reference).mark_line(color=c["muted"], strokeDash=[4, 4], strokeWidth=1).encode(x=x, y=y)
-    point = alt.Chart(pd.DataFrame({x_field: [current[0]], y_field: [current[1]]})).mark_point(
-        filled=True, size=120, color=c["ink"], stroke=c["surface"], strokeWidth=2, opacity=1
-    ).encode(
+    label_x = alt.X("x:Q", scale=alt.Scale(domain=[-0.2, 1], nice=False))
+    label_base = alt.Chart(label_data).transform_calculate(x="0.45").encode(x=label_x, y=y, tooltip=label_tooltip)
+    name_text = label_base.mark_text(align="left", dy=-8, fontWeight="bold", color=c["ink"]).encode(text="Profile:N")
+    detail_text = label_base.mark_text(align="left", dy=9, color=c["muted"]).encode(text="Detail:N")
+
+    zero = alt.Chart(pd.DataFrame({"Silhouette": [0.0]})).mark_rule(color=c["axis"]).encode(x=x)
+    mean_data = pd.DataFrame({"Silhouette": [average], "Label": [f"Average {average:.2f}"]})
+    mean_rule = alt.Chart(mean_data).mark_rule(color=c["ink"], strokeDash=[5, 4], strokeWidth=1.5).encode(
+        x=x, tooltip=[alt.Tooltip("Silhouette:Q", title="Average silhouette", format=".3f")]
+    )
+    mean_text = alt.Chart(mean_data).mark_text(align="left", dx=5, baseline="top", color=c["ink"]).encode(
+        x=x, y=alt.value(2), text="Label:N"
+    )
+    return alt.layer(area, zero, mean_rule, mean_text, name_text, detail_text).properties(height=380)
+
+
+def stability_chart(runs: pd.DataFrame, chosen_k: int) -> alt.LayerChart:
+    """Adjusted Rand Index of each refit, by number of clusters, with the mean marked.
+
+    ``runs`` has one row per refit with columns Clusters (int), Run and ARI.
+    """
+    c = palette()
+    data = runs.copy()
+    rng = np.random.default_rng(0)  # fixed jitter, so the chart is the same on every visit
+    data["x"] = data["Clusters"] + rng.uniform(-0.18, 0.18, len(data))
+    data["Group"] = np.where(data["Clusters"].eq(chosen_k), "Chosen", "Other")
+    means = data.groupby("Clusters", as_index=False)["ARI"].mean()
+    means["lo"], means["hi"] = means["Clusters"] - 0.25, means["Clusters"] + 0.25
+    means["Label"] = [f"mean {v:.2f}" for v in means["ARI"]]
+
+    ks = sorted(data["Clusters"].unique().tolist())
+    x_scale = alt.Scale(domain=[ks[0] - 0.5, ks[-1] + 0.75], nice=False, zero=False)
+    x = alt.X(
+        "x:Q",
+        title="Number of clusters",
+        scale=x_scale,
+        axis=alt.Axis(values=ks, grid=False, labelExpr=f"datum.value == {chosen_k} ? '{chosen_k} (chosen)' : datum.value"),
+    )
+    y = alt.Y("ARI:Q", title="Agreement with the full solution (ARI)", scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format=".1f"))
+    dots = alt.Chart(data).mark_circle(size=55, opacity=0.8).encode(
         x=x,
         y=y,
-        tooltip=[
-            alt.Tooltip(f"{x_field}:Q", title=x_title, format=".1%"),
-            alt.Tooltip(f"{y_field}:Q", title=y_title, format=".1%"),
-        ],
+        color=alt.Color("Group:N", scale=alt.Scale(domain=["Chosen", "Other"], range=[PROFILE_COLORS[3], "#9aa5b4"]), legend=None),
+        tooltip=[alt.Tooltip("Clusters:Q", title="Clusters"), alt.Tooltip("Run:Q", title="Refit"), alt.Tooltip("ARI:Q", format=".3f")],
     )
-    return alt.layer(chance, line, hit, point).properties(height=320)
-
-
-def roc_curve_chart(fpr, tpr, thresholds, current: tuple[float, float]) -> alt.LayerChart:
-    """ROC curve; the dark dot marks the selected threshold."""
-    data = pd.DataFrame({"FPR": fpr, "TPR": tpr, "Threshold": np.clip(thresholds, 0, 1)})
-    chance = pd.DataFrame({"FPR": [0, 1], "TPR": [0, 1]})
-    return _curve_chart(
-        data, "FPR", "TPR", "False positive rate", "True positive rate (recall)", chance, current
+    mean_bars = alt.Chart(means).mark_rule(color=c["ink"], strokeWidth=3).encode(
+        x=alt.X("lo:Q", scale=x_scale), x2="hi:Q", y="ARI:Q",
+        tooltip=[alt.Tooltip("Clusters:Q", title="Clusters"), alt.Tooltip("ARI:Q", title="Mean ARI", format=".3f")],
     )
-
-
-def pr_curve_chart(precision, recall, thresholds, base_rate: float, current: tuple[float, float]) -> alt.LayerChart:
-    """Precision-recall curve; the dashed line is a model with no skill."""
-    data = pd.DataFrame({"Recall": recall[:-1], "Precision": precision[:-1], "Threshold": thresholds})
-    chance = pd.DataFrame({"Recall": [0, 1], "Precision": [base_rate, base_rate]})
-    return _curve_chart(data, "Recall", "Precision", "Recall", "Precision", chance, current)
+    mean_text = alt.Chart(means).mark_text(align="left", dx=5, baseline="middle", color=c["ink"], fontWeight="bold").encode(
+        x=alt.X("hi:Q", scale=x_scale), y="ARI:Q", text="Label:N"
+    )
+    return alt.layer(dots, mean_bars, mean_text).properties(height=380)
 
 
 def confusion_matrix_chart(tn: int, fp: int, fn: int, tp: int) -> alt.LayerChart:
